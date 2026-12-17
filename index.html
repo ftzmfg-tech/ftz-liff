@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FTZ LIFF 綁定</title>
+<title>FTZ LIFF 我的報到</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
 body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;margin:0;background:#f6f7f8;color:#17202a}
@@ -12,20 +12,34 @@ main{max-width:480px;margin:0 auto;padding:24px 18px}
 h1{font-size:22px;margin:0 0 16px}label{display:block;margin:16px 0 6px;font-weight:600}
 input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
 button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#06c755;color:#fff;font-size:16px;font-weight:700}
-button:disabled{background:#94a3b8}.muted{color:#64748b;word-break:break-all}#status{margin-top:16px;white-space:pre-wrap}
+button:disabled{background:#94a3b8}button.secondary{background:#e2e8f0;color:#17202a}
+.muted{color:#64748b;word-break:break-all}#status{margin-top:16px;white-space:pre-wrap}
+[hidden]{display:none!important}dl{margin:0}dt{color:#64748b;font-size:14px;margin-top:16px}dd{margin:4px 0 0;font-size:18px;font-weight:600;white-space:pre-wrap;word-break:break-word}
+.bar{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;width:0;background:#06c755;border-radius:999px;transition:width .3s}
 </style>
 </head>
 <body>
 <main><section class="card">
-<h1>員工綁定</h1>
+<h1 id="title">我的報到</h1>
 <p>LINE 姓名：<strong id="displayName">載入中…</strong></p>
 <p class="muted">userId：<span id="maskedUserId">—</span></p>
-<form id="bindForm">
+<section id="personal" hidden aria-label="我的報到">
+<dl>
+<dt>姓名</dt><dd id="pName">—</dd>
+<dt>工號</dt><dd id="pEmployeeId">—</dd>
+<dt>狀態</dt><dd id="pStatus">—</dd>
+<dt>進度</dt><dd id="pProgress">—</dd>
+</dl>
+<div class="bar" id="progressBarWrap" hidden><i id="progressBar"></i></div>
+<dl><dt>下一步</dt><dd id="pNextStep">—</dd></dl>
+<button id="refreshBtn" class="secondary" type="button">重新整理狀態</button>
+</section>
+<form id="bindForm" hidden>
 <label for="employeeId">工號</label>
 <input id="employeeId" name="employeeId" autocomplete="off" required>
 <label for="name">姓名</label>
 <input id="name" name="name" autocomplete="name" required>
-<button id="submitBtn" type="submit" disabled>送出驗證</button>
+<button id="submitBtn" type="submit">送出驗證</button>
 </form>
 <p id="status" role="status" aria-live="polite">正在初始化 LIFF…</p>
 </section></main>
@@ -34,8 +48,74 @@ const LIFF_ID = "2013240862-Dyyjobra";
 const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbw2p4-AtSW9pfRapdIWv4L25TzMnhuY1QfF2EuJ3i1zwR3xT8p69C_jdMSECOYAATuvng/exec";
 let profile = null;
 const $ = id => document.getElementById(id);
-const setStatus = msg => { $("status").textContent = msg; };
+const setStatus = msg => { $("status").textContent = msg || ""; };
 const maskUserId = id => !id ? "—" : (id.length <= 8 ? id.slice(0,2) + "****" : id.slice(0,4) + "****" + id.slice(-4));
+const firstVal = (obj, keys) => { for (const k of keys) { if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k]; } return ""; };
+function normalize(data) {
+  const src = (data && (data.data || data.me || data.profile || data.record || data.user)) || data || {};
+  const merged = Object.assign({}, data || {}, src);
+  const employeeId = firstVal(merged, ["employeeId","empId","employee_id","staffId","工號"]);
+  const boundRaw = firstVal(merged, ["bound","isBound","linked","isLinked"]);
+  const bound = boundRaw === true || boundRaw === "true" || (boundRaw === "" && !!employeeId && merged.ok !== false);
+  return {
+    ok: merged.ok, bound, employeeId,
+    name: firstVal(merged, ["name","employeeName","fullName","姓名"]),
+    status: firstVal(merged, ["status","state","checkInStatus","checkinStatus","報到狀態","狀態"]),
+    progress: firstVal(merged, ["progress","percent","percentage","step","進度"]),
+    nextStep: firstVal(merged, ["nextStep","next","nextAction","next_step","下一步"]),
+    message: firstVal(merged, ["message","error","msg"])
+  };
+}
+function progressPercent(progress) {
+  if (typeof progress === "number") return progress <= 1 ? Math.round(progress * 100) : Math.round(progress);
+  const m = String(progress || "").match(/(\d+(?:\.\d+)?)\s*%/);
+  return m ? Math.round(parseFloat(m[1])) : null;
+}
+function showPersonal(info) {
+  $("title").textContent = "我的報到";
+  $("bindForm").hidden = true;
+  $("personal").hidden = false;
+  $("pName").textContent = info.name || (profile && profile.displayName) || "—";
+  $("pEmployeeId").textContent = info.employeeId || "—";
+  $("pStatus").textContent = info.status || "已綁定";
+  const pct = progressPercent(info.progress);
+  $("pProgress").textContent = info.progress === "" || info.progress === undefined ? "—" : (typeof info.progress === "number" && pct !== null ? pct + "%" : String(info.progress));
+  $("progressBarWrap").hidden = pct === null;
+  if (pct !== null) $("progressBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+  $("pNextStep").textContent = info.nextStep || "請等待後續通知";
+}
+function showForm(msg) {
+  $("title").textContent = "員工綁定";
+  $("personal").hidden = true;
+  $("bindForm").hidden = false;
+  setStatus(msg || "請填寫工號與姓名後送出。");
+}
+async function postGas(payload) {
+  // Body is JSON; text/plain avoids a CORS preflight that GAS cannot answer.
+  const res = await fetch(GAS_EXEC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch (_) {}
+  return { res, text, data };
+}
+async function queryStatus() {
+  const idToken = liff.getIDToken();
+  if (!idToken) throw new Error("無法取得 idToken，請重新開啟 LIFF。");
+  const { res, text, data } = await postGas({ action: "status", idToken });
+  if (!data) throw new Error(text || ("HTTP " + res.status));
+  return normalize(data);
+}
+async function loadPersonalOrForm() {
+  setStatus("正在查詢您的報到狀態…");
+  try {
+    const info = await queryStatus();
+    if (info.bound) { showPersonal(info); setStatus(""); return; }
+    showForm("尚未綁定，請填寫工號與姓名後送出。");
+  } catch (err) {
+    console.error(err);
+    showForm("查詢狀態失敗，請填寫工號與姓名綁定，或稍後重新開啟。" + (err && err.message ? "（" + err.message + "）" : ""));
+  }
+}
 async function init() {
   try {
     await liff.init({ liffId: LIFF_ID });
@@ -43,13 +123,16 @@ async function init() {
     profile = await liff.getProfile();
     $("displayName").textContent = profile.displayName || "—";
     $("maskedUserId").textContent = maskUserId(profile.userId);
-    $("submitBtn").disabled = false;
-    setStatus("請填寫工號與姓名後送出。");
+    await loadPersonalOrForm();
   } catch (err) {
     console.error(err);
     setStatus("LIFF 初始化失敗：" + (err && err.message ? err.message : err));
   }
 }
+$("refreshBtn").addEventListener("click", async () => {
+  $("refreshBtn").disabled = true;
+  try { await loadPersonalOrForm(); } finally { $("refreshBtn").disabled = false; }
+});
 $("bindForm").addEventListener("submit", async event => {
   event.preventDefault();
   const employeeId = $("employeeId").value.trim();
@@ -60,16 +143,20 @@ $("bindForm").addEventListener("submit", async event => {
   $("submitBtn").disabled = true;
   setStatus("送出驗證中…");
   try {
-    const res = await fetch(GAS_EXEC_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ idToken, employeeId, name, displayName: profile ? profile.displayName : "" })
-    });
-    const text = await res.text();
-    let data = null;
-    try { data = JSON.parse(text); } catch (_) {}
+    const { res, text, data } = await postGas({ idToken, employeeId, name, displayName: profile ? profile.displayName : "" });
     if (res.ok && data && data.ok === true) {
-      setStatus("綁定成功。");
+      const fromBind = normalize(data);
+      if (fromBind.bound && (fromBind.status || fromBind.progress !== "" || fromBind.nextStep)) {
+        showPersonal(Object.assign({ name, employeeId }, fromBind)); setStatus("綁定成功。");
+      } else {
+        try {
+          const info = await queryStatus();
+          showPersonal(info.bound ? info : { name, employeeId, status: "已綁定", progress: "", nextStep: "" });
+        } catch (_) {
+          showPersonal({ name, employeeId, status: "已綁定", progress: "", nextStep: "" });
+        }
+        setStatus("綁定成功。");
+      }
     } else {
       setStatus("驗證失敗：" + ((data && (data.message || data.error)) || text || ("HTTP " + res.status)));
       $("submitBtn").disabled = false;
