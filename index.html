@@ -3,170 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FTZ LIFF 我的報到</title>
+<title>FTZ 新人報到</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
 body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;margin:0;background:#f6f7f8;color:#17202a}
-main{max-width:480px;margin:0 auto;padding:24px 18px}
-.card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
-h1{font-size:22px;margin:0 0 16px}label{display:block;margin:16px 0 6px;font-weight:600}
-input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
-button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#06c755;color:#fff;font-size:16px;font-weight:700}
-button:disabled{background:#94a3b8}button.secondary{background:#e2e8f0;color:#17202a}
-.muted{color:#64748b;word-break:break-all}#status{margin-top:16px;white-space:pre-wrap}
-[hidden]{display:none!important}dl{margin:0}dt{color:#64748b;font-size:14px;margin-top:16px}dd{margin:4px 0 0;font-size:18px;font-weight:600;white-space:pre-wrap;word-break:break-word}
-.bar{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;width:0;background:#06c755;border-radius:999px;transition:width .3s}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}.card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:23px;margin:0 0 8px}h2{font-size:20px;margin:0 0 8px}.muted{color:#64748b;word-break:break-all}.hint{color:#475569;line-height:1.6}
+label{display:block;margin:16px 0 6px;font-weight:600}input[type=text]{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+button{width:100%;margin-top:14px;padding:13px;border:0;border-radius:10px;background:#06c755;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{background:#94a3b8}button.secondary{background:#e2e8f0;color:#17202a}.row{display:flex;gap:10px}.row button{flex:1}
+[hidden]{display:none!important}.steps{display:flex;gap:6px;margin:16px 0}.steps span{flex:1;text-align:center;font-size:13px;padding:8px 2px;border-radius:999px;background:#e2e8f0;color:#64748b}.steps span.on{background:#06c755;color:#fff;font-weight:700}.steps span.done{background:#bbf7d0;color:#166534}
+.preview{width:100%;max-height:380px;object-fit:contain;background:#0f172a;border-radius:12px;margin-top:14px}.thumb{width:100%;height:150px;object-fit:cover;border-radius:10px;background:#e2e8f0}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.grid figure{margin:0}.grid figcaption{font-size:13px;text-align:center;margin-top:5px;color:#475569}
+#status{margin-top:16px;white-space:pre-wrap;line-height:1.6}.bar{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;width:0;background:#06c755}
+dl{margin:0}dt{color:#64748b;font-size:14px;margin-top:14px}dd{margin:4px 0 0;font-size:18px;font-weight:600;white-space:pre-wrap}details{margin-top:14px}pre{white-space:pre-wrap;background:#f1f5f9;padding:10px;border-radius:8px;font-size:13px}
 </style>
 </head>
 <body>
 <main><section class="card">
-<h1 id="title">我的報到</h1>
+<h1>新人報到</h1>
 <p>LINE 姓名：<strong id="displayName">載入中…</strong></p>
 <p class="muted">userId：<span id="maskedUserId">—</span></p>
-<section id="personal" hidden aria-label="我的報到">
-<dl>
-<dt>姓名</dt><dd id="pName">—</dd>
-<dt>工號</dt><dd id="pEmployeeId">—</dd>
-<dt>狀態</dt><dd id="pStatus">—</dd>
-<dt>進度</dt><dd id="pProgress">—</dd>
-</dl>
-<div class="bar" id="progressBarWrap" hidden><i id="progressBar"></i></div>
-<dl><dt>下一步</dt><dd id="pNextStep">—</dd></dl>
-<button id="refreshBtn" class="secondary" type="button">重新整理狀態</button>
+<div class="steps" id="stepBar" hidden><span data-s="1">1 大頭照</span><span data-s="2">2 工卡</span><span data-s="3">3 證件</span><span data-s="4">4 確認送出</span></div>
+<section id="home">
+<p class="hint">請依序拍攝：<strong>大頭照 → 工卡 → 證件</strong>，每張可預覽重拍；工卡會自動識別工號與姓名，識別不準可手動修正。最後確認三張照片與資料後送出。</p>
+<div id="personal" hidden><dl><dt>姓名</dt><dd id="pName">—</dd><dt>工號</dt><dd id="pEmployeeId">—</dd><dt>狀態</dt><dd id="pStatus">—</dd><dt>進度</dt><dd id="pProgress">—</dd><dt>下一步</dt><dd id="pNextStep">—</dd></dl></div>
+<button id="startBtn" type="button" disabled>開始報到</button>
 </section>
-<form id="bindForm" hidden>
-<label for="employeeId">工號</label>
-<input id="employeeId" name="employeeId" autocomplete="off" required>
-<label for="name">姓名</label>
-<input id="name" name="name" autocomplete="name" required>
-<button id="submitBtn" type="submit">送出驗證</button>
-</form>
+<section id="stepPhoto" hidden>
+<h2 id="photoTitle"></h2><p class="hint" id="photoHint"></p>
+<img id="photoPreview" class="preview" alt="照片預覽" hidden>
+<input id="fileInput" type="file" accept="image/*" hidden>
+<div class="row"><button id="cameraBtn" type="button">拍照</button><button id="albumBtn" class="secondary" type="button">從相簿選</button></div>
+<div id="ocrBox" hidden>
+<p class="hint" id="ocrStatus"></p>
+<label for="employeeId">工號（請確認，可手動修正）</label><input id="employeeId" type="text" autocomplete="off" placeholder="例如 A12345">
+<label for="name">姓名（請確認，可手動修正）</label><input id="name" type="text" autocomplete="name" placeholder="請輸入姓名">
+<details><summary>查看工卡識別原文</summary><pre id="ocrText">—</pre></details>
+</div>
+<div id="idBox" hidden>
+<label for="idNumber">證件號碼</label><input id="idNumber" type="text" autocomplete="off" placeholder="請輸入證件號碼">
+</div>
+<div class="row"><button id="backBtn" class="secondary" type="button">上一步</button><button id="nextBtn" type="button" disabled>下一步</button></div>
+</section>
+<section id="stepConfirm" hidden>
+<h2>確認送出</h2><p class="hint">請確認三張照片清晰、資料正確；點「返回修改」可重拍或修正。</p>
+<div class="grid">
+<figure><img id="cHead" class="thumb" alt="大頭照"><figcaption>大頭照</figcaption></figure>
+<figure><img id="cCard" class="thumb" alt="工卡"><figcaption>工卡</figcaption></figure>
+<figure><img id="cId" class="thumb" alt="證件"><figcaption>證件</figcaption></figure>
+</div>
+<dl><dt>姓名</dt><dd id="cName">—</dd><dt>工號</dt><dd id="cEmployeeId">—</dd><dt>證件號碼</dt><dd id="cIdNumber">—</dd></dl>
+<label style="font-weight:400"><input id="agree" type="checkbox"> 我確認以上照片與資料正確，同意送交公司辦理報到。</label>
+<div class="row"><button id="editBtn" class="secondary" type="button">返回修改</button><button id="submitBtn" type="button" disabled>送出報到資料</button></div>
+</section>
+<section id="done" hidden>
+<h2>送出完成</h2>
+<dl><dt>姓名</dt><dd id="dName">—</dd><dt>工號</dt><dd id="dEmployeeId">—</dd><dt>狀態</dt><dd id="dStatus">—</dd><dt>進度</dt><dd id="dProgress">—</dd><dt>下一步</dt><dd id="dNextStep">—</dd></dl>
+<button id="againBtn" class="secondary" type="button">重新上傳</button>
+</section>
 <p id="status" role="status" aria-live="polite">正在初始化 LIFF…</p>
 </section></main>
 <script>
-const LIFF_ID = "2013240862-Dyyjobra";
-const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbw2p4-AtSW9pfRapdIWv4L25TzMnhuY1QfF2EuJ3i1zwR3xT8p69C_jdMSECOYAATuvng/exec";
-let profile = null;
-const $ = id => document.getElementById(id);
-const setStatus = msg => { $("status").textContent = msg || ""; };
-const maskUserId = id => !id ? "—" : (id.length <= 8 ? id.slice(0,2) + "****" : id.slice(0,4) + "****" + id.slice(-4));
-const firstVal = (obj, keys) => { for (const k of keys) { if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k]; } return ""; };
-function normalize(data) {
-  const src = (data && (data.data || data.me || data.profile || data.record || data.user)) || data || {};
-  const merged = Object.assign({}, data || {}, src);
-  const employeeId = firstVal(merged, ["employeeId","empId","employee_id","staffId","工號"]);
-  const boundRaw = firstVal(merged, ["bound","isBound","linked","isLinked"]);
-  const bound = boundRaw === true || boundRaw === "true" || (boundRaw === "" && !!employeeId && merged.ok !== false);
-  return {
-    ok: merged.ok, bound, employeeId,
-    name: firstVal(merged, ["name","employeeName","fullName","姓名"]),
-    status: firstVal(merged, ["status","state","checkInStatus","checkinStatus","報到狀態","狀態"]),
-    progress: firstVal(merged, ["progress","percent","percentage","step","進度"]),
-    nextStep: firstVal(merged, ["nextStep","next","nextAction","next_step","下一步"]),
-    message: firstVal(merged, ["message","error","msg"])
-  };
+const LIFF_ID="2013240862-Dyyjobra";
+const GAS_EXEC_URL="https://script.google.com/macros/s/AKfycbw2p4-AtSW9pfRapdIWv4L25TzMnhuY1QfF2EuJ3i1zwR3xT8p69C_jdMSECOYAATuvng/exec";
+const STEPS=[
+ {key:"headshot",title:"步驟 1／4：拍大頭照",hint:"請正對鏡頭、光線充足，臉部完整入鏡，不要戴帽子或墨鏡。",capture:"user"},
+ {key:"workCard",title:"步驟 2／4：拍工卡",hint:"請將工卡放平、避免反光，讓工號與姓名清楚可讀。拍完會自動識別，請務必核對。",capture:"environment"},
+ {key:"idDocument",title:"步驟 3／4：拍證件",hint:"請拍攝證件正面，四角完整入鏡、文字清晰，並填寫證件號碼。",capture:"environment"}
+];
+let profile=null,step=0;const photos={headshot:null,workCard:null,idDocument:null};
+const $=id=>document.getElementById(id);
+const setStatus=m=>{$("status").textContent=m||"";};
+const mask=id=>!id?"—":(id.length<=8?id.slice(0,2)+"****":id.slice(0,4)+"****"+id.slice(-4));
+const firstVal=(o,ks)=>{for(const k of ks){if(o&&o[k]!==undefined&&o[k]!==null&&o[k]!=="")return o[k];}return "";};
+function normalize(data){const src=(data&&(data.data||data.me||data.profile||data.record||data.user))||data||{};const m=Object.assign({},data||{},src);const employeeId=firstVal(m,["employeeId","empId","employee_id","staffId","工號"]);const b=firstVal(m,["bound","isBound","linked"]);return{ok:m.ok,bound:b===true||b==="true"||(b===""&&!!employeeId&&m.ok!==false),employeeId,name:firstVal(m,["name","employeeName","fullName","姓名"]),status:firstVal(m,["status","state","checkInStatus","狀態"]),progress:firstVal(m,["progress","percent","percentage","進度"]),nextStep:firstVal(m,["nextStep","next","nextAction","下一步"]),message:firstVal(m,["message","error","msg"])};}
+async function postGas(payload){const res=await fetch(GAS_EXEC_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});const text=await res.text();let data=null;try{data=JSON.parse(text);}catch(_){}return{res,text,data};}
+function show(id){["home","stepPhoto","stepConfirm","done"].forEach(x=>$(x).hidden=x!==id);$("stepBar").hidden=id==="home"||id==="done";document.querySelectorAll("#stepBar span").forEach(el=>{const s=+el.dataset.s;const cur=id==="stepConfirm"?4:step+1;el.className=s<cur?"done":s===cur?"on":"";});window.scrollTo(0,0);}
+function renderPhotoStep(){
+ const cfg=STEPS[step];$("photoTitle").textContent=cfg.title;$("photoHint").textContent=cfg.hint;
+ $("ocrBox").hidden=cfg.key!=="workCard";$("idBox").hidden=cfg.key!=="idDocument";
+ const p=photos[cfg.key];$("photoPreview").hidden=!p;if(p)$("photoPreview").src=p.dataUrl;
+ $("cameraBtn").textContent=p?"重新拍照":"拍照";$("backBtn").disabled=step===0;validateStep();show("stepPhoto");
 }
-function progressPercent(progress) {
-  if (typeof progress === "number") return progress <= 1 ? Math.round(progress * 100) : Math.round(progress);
-  const m = String(progress || "").match(/(\d+(?:\.\d+)?)\s*%/);
-  return m ? Math.round(parseFloat(m[1])) : null;
+function validateStep(){
+ const cfg=STEPS[step];let ok=!!photos[cfg.key];
+ if(cfg.key==="workCard")ok=ok&&!!$("employeeId").value.trim()&&!!$("name").value.trim();
+ if(cfg.key==="idDocument")ok=ok&&!!$("idNumber").value.trim();
+ $("nextBtn").disabled=!ok;$("nextBtn").textContent=step===2?"預覽確認":"下一步";
 }
-function showPersonal(info) {
-  $("title").textContent = "我的報到";
-  $("bindForm").hidden = true;
-  $("personal").hidden = false;
-  $("pName").textContent = info.name || (profile && profile.displayName) || "—";
-  $("pEmployeeId").textContent = info.employeeId || "—";
-  $("pStatus").textContent = info.status || "已綁定";
-  const pct = progressPercent(info.progress);
-  $("pProgress").textContent = info.progress === "" || info.progress === undefined ? "—" : (typeof info.progress === "number" && pct !== null ? pct + "%" : String(info.progress));
-  $("progressBarWrap").hidden = pct === null;
-  if (pct !== null) $("progressBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
-  $("pNextStep").textContent = info.nextStep || "請等待後續通知";
+function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=reject;img.src=url;});}
+async function compress(file,maxSide,quality,gray){
+ const img=await loadImage(file);const scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+ const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
+ const ctx=c.getContext("2d");ctx.drawImage(img,0,0,c.width,c.height);
+ if(gray){const d=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4){let v=0.299*d.data[i]+0.587*d.data[i+1]+0.114*d.data[i+2];v=Math.max(0,Math.min(255,(v-128)*1.35+128));d.data[i]=d.data[i+1]=d.data[i+2]=v;}ctx.putImageData(d,0,0);}
+ return c.toDataURL("image/jpeg",quality);
 }
-function showForm(msg) {
-  $("title").textContent = "員工綁定";
-  $("personal").hidden = true;
-  $("bindForm").hidden = false;
-  setStatus(msg || "請填寫工號與姓名後送出。");
+function parseWorkCard(raw){
+ const text=(raw||"").replace(/[ \t]+/g," ");const compact=text.replace(/\s+/g,"");let employeeId="",name="";
+ let m=compact.match(/(?:工號|員編|員工編號|編號|ID|No\.?)[：:．.]?([A-Za-z]{0,4}[-_]?\d{3,12})/i);
+ if(m)employeeId=m[1].toUpperCase();
+ if(!employeeId){const cands=[...text.toUpperCase().matchAll(/\b([A-Z]{1,4}[-_]?\d{3,10}|\d{4,10})\b/g)].map(x=>x[1]).filter(x=>!/^(19|20)\d{6}$/.test(x)&&x.length<12);cands.sort((a,b)=>((/[A-Z]/.test(b)?2:0)+Math.min(b.length,8))-((/[A-Z]/.test(a)?2:0)+Math.min(a.length,8)));employeeId=cands[0]||"";}
+ m=compact.match(/(?:姓名|員工姓名|Name)[：:．.]?([\u4e00-\u9fff]{2,4})/i);
+ if(m)name=m[1];
+ if(!name){const stop=["公司","科技","製造","部門","工卡","員工","姓名","工號","職稱","有限公司","股份","廠務","生產","品質","工程","管理","中心","單位","有效","期限","報到","新人","識別證","工作證"];
+  const seqs=[...compact.matchAll(/[\u4e00-\u9fff]{2,4}/g)].map(x=>x[0]).filter(s=>!stop.some(w=>s.includes(w)));
+  name=seqs.find(s=>s.length>=2&&s.length<=4)||"";}
+ return{employeeId,name};
 }
-async function postGas(payload) {
-  // Body is JSON; text/plain avoids a CORS preflight that GAS cannot answer.
-  const res = await fetch(GAS_EXEC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-  const text = await res.text();
-  let data = null;
-  try { data = JSON.parse(text); } catch (_) {}
-  return { res, text, data };
+async function runOcr(file){
+ $("ocrStatus").textContent="正在識別工卡工號與姓名，請稍候…";$("nextBtn").disabled=true;
+ try{
+  if(typeof Tesseract==="undefined")throw new Error("OCR 元件未載入");
+  const ocrImg=await compress(file,2200,0.92,true);
+  const result=await Tesseract.recognize(ocrImg,"chi_tra+eng",{logger:msg=>{if(msg.status==="recognizing text")$("ocrStatus").textContent="正在識別工卡… "+Math.round((msg.progress||0)*100)+"%";}});
+  const raw=result.data.text||"";$("ocrText").textContent=raw||"（無識別文字）";
+  const parsed=parseWorkCard(raw);
+  if(parsed.employeeId)$("employeeId").value=parsed.employeeId;
+  if(parsed.name)$("name").value=parsed.name;
+  $("ocrStatus").textContent=(parsed.employeeId||parsed.name)?"識別完成，請核對工號與姓名，不準可直接手動修正。":"未能識別工號／姓名，請手動填寫，或重新拍照（避免反光、靠近拍清楚）。";
+ }catch(err){console.error(err);$("ocrStatus").textContent="識別失敗，請手動填寫工號與姓名，或重新拍照。";}
+ validateStep();
 }
-async function queryStatus() {
-  const idToken = liff.getIDToken();
-  if (!idToken) throw new Error("無法取得 idToken，請重新開啟 LIFF。");
-  const { res, text, data } = await postGas({ action: "status", idToken });
-  if (!data) throw new Error(text || ("HTTP " + res.status));
-  return normalize(data);
+async function handleFile(file){
+ if(!file)return;const cfg=STEPS[step];setStatus("處理照片中…");
+ try{const dataUrl=await compress(file,1600,0.85,false);photos[cfg.key]={mimeType:"image/jpeg",dataUrl,dataBase64:dataUrl.split(",")[1]};renderPhotoStep();setStatus("");
+  if(cfg.key==="workCard")await runOcr(file);
+ }catch(err){console.error(err);setStatus("照片處理失敗，請重新拍照。");}
 }
-async function loadPersonalOrForm() {
-  setStatus("正在查詢您的報到狀態…");
-  try {
-    const info = await queryStatus();
-    if (info.bound) { showPersonal(info); setStatus(""); return; }
-    showForm("尚未綁定，請填寫工號與姓名後送出。");
-  } catch (err) {
-    console.error(err);
-    showForm("查詢狀態失敗，請填寫工號與姓名綁定，或稍後重新開啟。" + (err && err.message ? "（" + err.message + "）" : ""));
-  }
+function openPicker(camera){const input=$("fileInput");if(camera)input.setAttribute("capture",STEPS[step].capture);else input.removeAttribute("capture");input.value="";input.click();}
+function renderConfirm(){
+ $("cHead").src=photos.headshot.dataUrl;$("cCard").src=photos.workCard.dataUrl;$("cId").src=photos.idDocument.dataUrl;
+ $("cName").textContent=$("name").value.trim();$("cEmployeeId").textContent=$("employeeId").value.trim();$("cIdNumber").textContent=$("idNumber").value.trim();
+ $("agree").checked=false;$("submitBtn").disabled=true;show("stepConfirm");setStatus("");
 }
-async function init() {
-  try {
-    await liff.init({ liffId: LIFF_ID });
-    if (!liff.isLoggedIn()) { setStatus("正在登入 LINE…"); liff.login({ redirectUri: location.href }); return; }
-    profile = await liff.getProfile();
-    $("displayName").textContent = profile.displayName || "—";
-    $("maskedUserId").textContent = maskUserId(profile.userId);
-    await loadPersonalOrForm();
-  } catch (err) {
-    console.error(err);
-    setStatus("LIFF 初始化失敗：" + (err && err.message ? err.message : err));
-  }
+async function submit(){
+ const idToken=liff.getIDToken();if(!idToken){setStatus("無法取得 idToken，請重新開啟 LIFF。");return;}
+ $("submitBtn").disabled=true;setStatus("送出中，請勿關閉頁面…");
+ const payload={action:"onboarding",idToken,displayName:profile?profile.displayName:"",employeeId:$("employeeId").value.trim(),name:$("name").value.trim(),idNumber:$("idNumber").value.trim(),submittedAt:new Date().toISOString(),photos:{headshot:{mimeType:photos.headshot.mimeType,dataBase64:photos.headshot.dataBase64},workCard:{mimeType:photos.workCard.mimeType,dataBase64:photos.workCard.dataBase64},idDocument:{mimeType:photos.idDocument.mimeType,dataBase64:photos.idDocument.dataBase64}}};
+ try{const{res,text,data}=await postGas(payload);
+  if(res.ok&&data&&data.ok===true){const info=normalize(data);$("dName").textContent=info.name||payload.name;$("dEmployeeId").textContent=info.employeeId||payload.employeeId;$("dStatus").textContent=info.status||"已送出，等待審核";$("dProgress").textContent=info.progress===""?"—":String(info.progress);$("dNextStep").textContent=info.nextStep||"請等待後續通知";show("done");setStatus("報到資料送出成功。");}
+  else{setStatus("送出失敗："+((data&&(data.message||data.error))||text||("HTTP "+res.status))+"\n資料已保留，請確認後再送出。");$("submitBtn").disabled=false;}
+ }catch(err){console.error(err);setStatus("送出失敗："+(err&&err.message?err.message:err)+"\n資料已保留，請檢查網路後再送出。");$("submitBtn").disabled=false;}
 }
-$("refreshBtn").addEventListener("click", async () => {
-  $("refreshBtn").disabled = true;
-  try { await loadPersonalOrForm(); } finally { $("refreshBtn").disabled = false; }
-});
-$("bindForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const employeeId = $("employeeId").value.trim();
-  const name = $("name").value.trim();
-  if (!employeeId || !name) { setStatus("請完整填寫工號與姓名。"); return; }
-  const idToken = liff.getIDToken();
-  if (!idToken) { setStatus("無法取得 idToken，請重新開啟 LIFF。"); return; }
-  $("submitBtn").disabled = true;
-  setStatus("送出驗證中…");
-  try {
-    const { res, text, data } = await postGas({ idToken, employeeId, name, displayName: profile ? profile.displayName : "" });
-    if (res.ok && data && data.ok === true) {
-      const fromBind = normalize(data);
-      if (fromBind.bound && (fromBind.status || fromBind.progress !== "" || fromBind.nextStep)) {
-        showPersonal(Object.assign({ name, employeeId }, fromBind)); setStatus("綁定成功。");
-      } else {
-        try {
-          const info = await queryStatus();
-          showPersonal(info.bound ? info : { name, employeeId, status: "已綁定", progress: "", nextStep: "" });
-        } catch (_) {
-          showPersonal({ name, employeeId, status: "已綁定", progress: "", nextStep: "" });
-        }
-        setStatus("綁定成功。");
-      }
-    } else {
-      setStatus("驗證失敗：" + ((data && (data.message || data.error)) || text || ("HTTP " + res.status)));
-      $("submitBtn").disabled = false;
-    }
-  } catch (err) {
-    console.error(err);
-    setStatus("送出失敗：" + (err && err.message ? err.message : err));
-    $("submitBtn").disabled = false;
-  }
-});
+async function init(){
+ try{await liff.init({liffId:LIFF_ID});
+  if(!liff.isLoggedIn()){setStatus("正在登入 LINE…");liff.login({redirectUri:location.href});return;}
+  profile=await liff.getProfile();$("displayName").textContent=profile.displayName||"—";$("maskedUserId").textContent=mask(profile.userId);
+  $("startBtn").disabled=false;setStatus("");
+  try{const{data}=await postGas({action:"status",idToken:liff.getIDToken()});const info=normalize(data);
+   if(info.bound){$("personal").hidden=false;$("pName").textContent=info.name||profile.displayName||"—";$("pEmployeeId").textContent=info.employeeId||"—";$("pStatus").textContent=info.status||"已綁定";$("pProgress").textContent=info.progress===""?"—":String(info.progress);$("pNextStep").textContent=info.nextStep||"請完成新人報到上傳";if(info.employeeId)$("employeeId").value=info.employeeId;if(info.name)$("name").value=info.name;$("startBtn").textContent="開始／繼續新人報到";}
+  }catch(_){/* status 查詢失敗不阻擋報到流程 */}
+ }catch(err){console.error(err);setStatus("LIFF 初始化失敗："+(err&&err.message?err.message:err));}
+}
+$("startBtn").addEventListener("click",()=>{step=0;renderPhotoStep();setStatus("");});
+$("cameraBtn").addEventListener("click",()=>openPicker(true));
+$("albumBtn").addEventListener("click",()=>openPicker(false));
+$("fileInput").addEventListener("change",e=>handleFile(e.target.files[0]));
+["employeeId","name","idNumber"].forEach(id=>$(id).addEventListener("input",validateStep));
+$("backBtn").addEventListener("click",()=>{if(step>0){step--;renderPhotoStep();}});
+$("nextBtn").addEventListener("click",()=>{if(step<2){step++;renderPhotoStep();setStatus("");}else renderConfirm();});
+$("editBtn").addEventListener("click",()=>{step=2;renderPhotoStep();});
+$("agree").addEventListener("change",()=>{$("submitBtn").disabled=!($("agree").checked&&photos.headshot&&photos.workCard&&photos.idDocument);});
+$("submitBtn").addEventListener("click",submit);
+$("againBtn").addEventListener("click",()=>{step=0;renderPhotoStep();setStatus("");});
 init();
 </script>
 </body>
