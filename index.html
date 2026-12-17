@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FTZ 新人報到</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
 <style>
 body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;margin:0;background:#f6f7f8;color:#17202a}
 main{max-width:520px;margin:0 auto;padding:20px 16px 40px}.card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
@@ -18,8 +18,8 @@ button:disabled{background:#94a3b8}button.secondary{background:#e2e8f0;color:#17
 .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.grid figure{margin:0}.grid figcaption{font-size:13px;text-align:center;margin-top:5px;color:#475569}
 #status{margin-top:16px;white-space:pre-wrap;line-height:1.6}.bar{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;width:0;background:#06c755}
 dl{margin:0}dt{color:#64748b;font-size:14px;margin-top:14px}dd{margin:4px 0 0;font-size:18px;font-weight:600;white-space:pre-wrap}details{margin-top:14px}pre{white-space:pre-wrap;background:#f1f5f9;padding:10px;border-radius:8px;font-size:13px}
-</style>
-</head>
+*{box-sizing:border-box}html,body{width:100%;max-width:100%;overflow-x:hidden}main{width:100%}img{max-width:100%}.card{width:100%;max-width:100%}button{max-width:100%;white-space:normal;overflow-wrap:anywhere}.row{width:100%}.row>*{flex:1 1 0;min-width:0}input{max-width:100%}p,label,h1,h2,dd,figcaption{overflow-wrap:anywhere}.grid>*{min-width:0} </style>
+</style></head>
 <body>
 <main><section class="card">
 <h1>新人報到</h1>
@@ -38,7 +38,7 @@ dl{margin:0}dt{color:#64748b;font-size:14px;margin-top:14px}dd{margin:4px 0 0;fo
 <div class="row"><button id="cameraBtn" type="button">拍照</button><button id="albumBtn" class="secondary" type="button">從相簿選</button></div>
 <div id="ocrBox" hidden>
 <p class="hint" id="ocrStatus"></p>
-<label for="employeeId">工號（請確認，可手動修正）</label><input id="employeeId" type="text" autocomplete="off" placeholder="例如 A12345">
+<label for="employeeId">工號（請確認，可手動修正）</label><input id="employeeId" type="text" autocomplete="off" placeholder="例如 A1-04668">
 <label for="name">姓名（請確認，可手動修正）</label><input id="name" type="text" autocomplete="name" placeholder="請輸入姓名">
 <details><summary>查看工卡識別原文</summary><pre id="ocrText">—</pre></details>
 </div>
@@ -113,21 +113,7 @@ function parseWorkCard(raw){
   name=seqs.find(s=>s.length>=2&&s.length<=4)||"";}
  return{employeeId,name};
 }
-async function runOcr(file){
- $("ocrStatus").textContent="正在識別工卡工號與姓名，請稍候…";$("nextBtn").disabled=true;
- try{
-  if(typeof Tesseract==="undefined")throw new Error("OCR 元件未載入");
-  const ocrImg=await compress(file,2200,0.92,true);
-  const result=await Tesseract.recognize(ocrImg,"chi_tra+eng",{logger:msg=>{if(msg.status==="recognizing text")$("ocrStatus").textContent="正在識別工卡… "+Math.round((msg.progress||0)*100)+"%";}});
-  const raw=result.data.text||"";$("ocrText").textContent=raw||"（無識別文字）";
-  const parsed=parseWorkCard(raw);
-  if(parsed.employeeId)$("employeeId").value=parsed.employeeId;
-  if(parsed.name)$("name").value=parsed.name;
-  $("ocrStatus").textContent=(parsed.employeeId||parsed.name)?"識別完成，請核對工號與姓名，不準可直接手動修正。":"未能識別工號／姓名，請手動填寫，或重新拍照（避免反光、靠近拍清楚）。";
- }catch(err){console.error(err);$("ocrStatus").textContent="識別失敗，請手動填寫工號與姓名，或重新拍照。";}
- validateStep();
-}
-async function handleFile(file){
+async function runOcr(file){var ocrStatus=document.getElementById("ocrStatus");var nextBtn=document.getElementById("nextBtn");ocrStatus.textContent="正在以 Gemini 辨識工卡工號與姓名，請稍候…";nextBtn.disabled=true;try{var idToken=liff.getIDToken();if(!idToken)throw new Error("無法取得 idToken，請重新開啟 LIFF");var ocrImg=await compress(file,1600,0.88,false);var imageBase64=String(ocrImg).split(",")[1];var res=await fetch(GAS_EXEC_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"ocrWorkCard",idToken:idToken,imageBase64:imageBase64})});var data=await res.json();if(!data||!data.ok)throw new Error((data&&data.error)||"辨識失敗");if(data.employeeId)document.getElementById("employeeId").value=data.employeeId;if(data.name)document.getElementById("name").value=data.name;document.getElementById("ocrText").textContent="—";ocrStatus.textContent=(data.employeeId||data.name)?"辨識完成，請核對工號與姓名，不準可直接手動修正。":"未能辨識工號／姓名，請手動填寫，或重新拍照（避免反光、靠近拍清楚）。";}catch(err){console.error(err);ocrStatus.textContent="辨識失敗，請手動填寫工號與姓名，或重新拍照。";}validateStep();} async function handleFile(file){
  if(!file)return;const cfg=STEPS[step];setStatus("處理照片中…");
  try{const dataUrl=await compress(file,1600,0.85,false);photos[cfg.key]={mimeType:"image/jpeg",dataUrl,dataBase64:dataUrl.split(",")[1]};renderPhotoStep();setStatus("");
   if(cfg.key==="workCard")await runOcr(file);
