@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTZ LIFF 綁定</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;margin:0;background:#f6f7f8;color:#17202a}
+main{max-width:480px;margin:0 auto;padding:24px 18px}
+.card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:22px;margin:0 0 16px}label{display:block;margin:16px 0 6px;font-weight:600}
+input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}
+button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#06c755;color:#fff;font-size:16px;font-weight:700}
+button:disabled{background:#94a3b8}.muted{color:#64748b;word-break:break-all}#status{margin-top:16px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main><section class="card">
+<h1>員工綁定</h1>
+<p>LINE 姓名：<strong id="displayName">載入中…</strong></p>
+<p class="muted">userId：<span id="maskedUserId">—</span></p>
+<form id="bindForm">
+<label for="employeeId">工號</label>
+<input id="employeeId" name="employeeId" autocomplete="off" required>
+<label for="name">姓名</label>
+<input id="name" name="name" autocomplete="name" required>
+<button id="submitBtn" type="submit" disabled>送出驗證</button>
+</form>
+<p id="status" role="status" aria-live="polite">正在初始化 LIFF…</p>
+</section></main>
+<script>
+const LIFF_ID = "2013240862-Dyyjobra";
+const GAS_EXEC_URL = "https://script.google.com/macros/s/AKfycbw2p4-AtSW9pfRapdIWv4L25TzMnhuY1QfF2EuJ3i1zwR3xT8p69C_jdMSECOYAATuvng/exec";
+let profile = null;
+const $ = id => document.getElementById(id);
+const setStatus = msg => { $("status").textContent = msg; };
+const maskUserId = id => !id ? "—" : (id.length <= 8 ? id.slice(0,2) + "****" : id.slice(0,4) + "****" + id.slice(-4));
+async function init() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { setStatus("正在登入 LINE…"); liff.login({ redirectUri: location.href }); return; }
+    profile = await liff.getProfile();
+    $("displayName").textContent = profile.displayName || "—";
+    $("maskedUserId").textContent = maskUserId(profile.userId);
+    $("submitBtn").disabled = false;
+    setStatus("請填寫工號與姓名後送出。");
+  } catch (err) {
+    console.error(err);
+    setStatus("LIFF 初始化失敗：" + (err && err.message ? err.message : err));
+  }
+}
+$("bindForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const employeeId = $("employeeId").value.trim();
+  const name = $("name").value.trim();
+  if (!employeeId || !name) { setStatus("請完整填寫工號與姓名。"); return; }
+  const idToken = liff.getIDToken();
+  if (!idToken) { setStatus("無法取得 idToken，請重新開啟 LIFF。"); return; }
+  $("submitBtn").disabled = true;
+  setStatus("送出驗證中…");
+  try {
+    const res = await fetch(GAS_EXEC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ idToken, employeeId, name, displayName: profile ? profile.displayName : "" })
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (_) {}
+    if (res.ok && data && data.ok === true) {
+      setStatus("綁定成功。");
+    } else {
+      setStatus("驗證失敗：" + ((data && (data.message || data.error)) || text || ("HTTP " + res.status)));
+      $("submitBtn").disabled = false;
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus("送出失敗：" + (err && err.message ? err.message : err));
+    $("submitBtn").disabled = false;
+  }
+});
+init();
+</script>
+</body>
+</html>
